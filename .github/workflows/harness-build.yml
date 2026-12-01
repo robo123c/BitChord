@@ -1,0 +1,43 @@
+name: Harness Build (unsigned debug APK + lyrics tests)
+
+# A fork-friendly build: no keystore secrets, no Last.fm credentials, no
+# listen-together server. Everything here is either empty or a public value,
+# so the workflow runs on any fork without anyone configuring secrets first.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      # The upstream release workflow needs a keystore and a Last.fm pair; a
+      # debug build needs neither, so this runs on a bare fork.
+      - name: Build debug APK
+        run: ./gradlew assembleProdDebug --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bitchord-prod-debug
+          path: app/build/outputs/apk/prod/debug/*.apk
+          if-no-files-found: error
+
+      - name: Run lyrics provider unit tests
+        run: ./gradlew :shared:jvmTest :app:testProdDebugUnitTest --stacktrace

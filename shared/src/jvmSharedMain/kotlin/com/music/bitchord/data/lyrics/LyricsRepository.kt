@@ -126,10 +126,14 @@ object LyricsRepository {
         val recording = known ?: hit?.isrc?.takeIf { it.isNotBlank() }
         val documents = SharedDocuments(this)
 
-        // Genius is a plain text web scraper. To preserve bandwidth and avoid rate-limiting,
-        // it starts lazily and is only contacted if all higher-priority synced sources miss.
+        // Plain-text fallbacks start lazily so they are only contacted if
+        // higher-priority synced sources miss.
         val racing: List<Pair<LyricsSource, Deferred<Result?>>> = sequence.map { source ->
-            val startMode = if (source == LyricsSource.GENIUS) kotlinx.coroutines.CoroutineStart.LAZY else kotlinx.coroutines.CoroutineStart.DEFAULT
+            val startMode = if (source == LyricsSource.GENIUS || source == LyricsSource.LYRICS_OVH) {
+                kotlinx.coroutines.CoroutineStart.LAZY
+            } else {
+                kotlinx.coroutines.CoroutineStart.DEFAULT
+            }
             source to async(Dispatchers.IO, start = startMode) {
                 onSourceStarted?.invoke(source)
                 try {
@@ -181,8 +185,8 @@ object LyricsRepository {
         var lineSynced: Result? = null
         var plain: Result? = null
         for ((source, await) in racing) {
-            // If we already found a line-synced or better result, skip Genius completely
-            if ((lineSynced ?: plain) != null && source == LyricsSource.GENIUS) continue
+            // If we already found a line-synced or better result, skip plain-text fallbacks completely
+            if ((lineSynced ?: plain) != null && (source == LyricsSource.GENIUS || source == LyricsSource.LYRICS_OVH)) continue
 
             val found = runCatching { await() }.getOrNull() ?: continue
             if (found.lines.any { it.isWordSynced }) return found
@@ -227,6 +231,7 @@ object LyricsRepository {
             LyricsSource.KUGOU -> KuGou.lyrics(title, artist, durationMs, album)
             LyricsSource.MEGALOBIZ -> Megalobiz.lyrics(title, artist)
             LyricsSource.GENIUS -> Genius.lyrics(title, artist)
+            LyricsSource.LYRICS_OVH -> LyricsOvh.lyrics(title, artist)
         }
         // An instrumental's "pure music, please enjoy" is no lyrics, whoever relays it.
         return found?.takeUnless(KuGou::isInstrumentalNotice)
