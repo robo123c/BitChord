@@ -29,14 +29,24 @@ jobs:
 
       # The upstream release workflow needs a keystore and a Last.fm pair; a
       # debug build needs neither, so this runs on a bare fork.
-      - name: Build debug APK
-        run: ./gradlew assembleProdDebug --stacktrace
+      - name: Build debug APKs
+        run: ./gradlew assembleProdDebug assembleDevDebug --stacktrace
 
-      - name: Upload APK artifact
+      - name: Upload prod APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: bitchord-prod-debug
           path: app/build/outputs/apk/prod/debug/*.apk
+          if-no-files-found: error
+
+      # The dev flavor carries applicationId com.dev.bitchord, so it installs
+      # beside the released app rather than over it — no uninstall, and the
+      # official install keeps its data.
+      - name: Upload dev APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bitchord-dev-debug
+          path: app/build/outputs/apk/dev/debug/*.apk
           if-no-files-found: error
 
       - name: Run lyrics provider unit tests
