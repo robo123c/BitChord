@@ -107,6 +107,11 @@ enum class LyricsSource(
         detail = "Plain text fallback, massive web catalogue",
         wordSynced = false,
     ),
+    LYRICS_OVH(
+        label = "Lyrics.ovh",
+        detail = "Free, key-less lyrics API, plain text fallback",
+        wordSynced = false,
+    ),
     ;
 
     companion object {
